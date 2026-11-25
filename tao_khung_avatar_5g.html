@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tạo Khung Avatar 5G - Ghép Khung Facebook & Zalo</title>
+  <!-- Tải Tailwind CSS qua CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter hiện đại hỗ trợ tiếng Việt tốt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            techBlue: '#0056D2',
+            techCyan: '#00AEEF',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Nền kẻ ô ca-rô thể hiện vùng trong suốt trên canvas */
+    .checkerboard-bg {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Tùy chỉnh thanh trượt cho đẹp và đồng bộ tông xanh công nghệ */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00AEEF, #0056D2);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 86, 210, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00AEEF, #0056D2);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 86, 210, 0.35);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-techCyan/20 selection:text-techBlue">
+
+  <!-- Thanh tiêu đề (Header) -->
+  <header class="bg-gradient-to-r from-[#0056D2] via-[#0077E6] to-[#00AEEF] text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner shrink-0">
+          <!-- Biểu tượng 5G / Khung ảnh -->
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <circle cx="12" cy="11" r="4.5" />
+            <path stroke-linecap="round" d="M8.5 18.5h7" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">Tạo Khung Avatar 5G</h1>
+          <p class="text-xs sm:text-sm text-sky-100/90 font-medium">Ghép khung ảnh đại diện Facebook & Zalo nhanh chóng</p>
+        </div>
+      </div>
+      <div class="hidden sm:flex items-center gap-2 text-xs font-medium bg-white/15 px-3 py-1.5 rounded-full border border-white/20">
+        <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+        <span>Xử lý 100% trên máy của bạn</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Thông báo trạng thái (Toast Notification) thay cho alert() -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-[calc(100%-2.5rem)]"></div>
+
+  <!-- Nội dung chính: Bố cục 2 cột trên Desktop, xếp dọc trên Mobile -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- CỘT TRÁI: Khung xem trước Canvas 1:1 -->
+      <section class="lg:col-span-7 flex flex-col gap-4 lg:sticky lg:top-24">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6">
+          <!-- Thanh công cụ trên đầu Canvas -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-sky-50 text-techBlue">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </span>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Xem trước ảnh kết quả (1:1)</h2>
+            </div>
+
+            <!-- Nút gạt Mô phỏng khung tròn Facebook / Zalo -->
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 hover:bg-slate-100 transition px-3 py-1.5 rounded-xl border border-slate-200">
+              <span class="text-xs sm:text-sm font-medium text-slate-700">Mô phỏng tròn FB/Zalo</span>
+              <div class="relative inline-flex items-center">
+                <input type="checkbox" id="toggleFbZalo" class="sr-only peer" />
+                <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-techCyan/40 rounded-full peer peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-techBlue"></div>
+              </div>
+            </label>
+          </div>
+
+          <!-- Vùng chứa Canvas tỷ lệ vuông 1:1 -->
+          <div id="canvasWrapper" class="relative w-full max-w-[560px] mx-auto aspect-square rounded-2xl overflow-hidden border-2 border-slate-200 checkerboard-bg shadow-inner select-none touch-none">
+            <canvas id="previewCanvas" width="1080" height="1080" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- Lớp phủ kéo thả file trực tiếp lên Canvas -->
+            <div id="canvasDropOverlay" class="hidden absolute inset-0 bg-techBlue/80 backdrop-blur-xs text-white flex-col items-center justify-center gap-2 p-6 text-center pointer-events-none z-20">
+              <svg class="w-12 h-12 animate-bounce" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <p class="text-lg font-bold">Thả ảnh Avatar vào đây</p>
+            </div>
+          </div>
+
+          <!-- Hướng dẫn thao tác nhanh dưới Canvas -->
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-100">
+            <div class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-techBlue shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+              </svg>
+              <span>Kéo trực tiếp trên ảnh để di chuyển • Cuộn chuột hoặc chụm 2 ngón để thu phóng</span>
+            </div>
+            <span id="fbPreviewNote" class="hidden text-techBlue font-medium">Lớp mô phỏng tròn sẽ không xuất ra file tải về</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- CỘT PHẢI: Bảng điều khiển chi tiết -->
+      <section class="lg:col-span-5 flex flex-col gap-5">
+
+        <!-- BƯỚC 1: Tải ảnh Avatar & Căn chỉnh -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full bg-techBlue text-white text-xs font-bold flex items-center justify-center shadow-sm">1</span>
+              <h3 class="font-bold text-slate-800 text-base">Ảnh đại diện (Avatar)</h3>
+            </div>
+            <button id="btnSampleAvatar" type="button" class="text-xs font-semibold text-techBlue hover:text-techCyan transition px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100">
+              Dùng ảnh mẫu thử
+            </button>
+          </div>
+
+          <!-- Khu vực tải ảnh Avatar -->
+          <div id="avatarDropZone" class="relative border-2 border-dashed border-slate-300 hover:border-techCyan bg-slate-50/70 hover:bg-sky-50/40 transition rounded-xl p-4 text-center cursor-pointer group">
+            <input type="file" id="avatarInput" accept="image/*" class="hidden" />
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-10 h-10 rounded-full bg-white shadow-xs border border-slate-200 flex items-center justify-center text-techBlue group-hover:scale-105 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-700">Chọn ảnh hoặc kéo thả vào đây</p>
+              <p id="avatarFileName" class="text-xs text-slate-500">Hỗ trợ JPG, PNG, WebP (chưa chọn ảnh)</p>
+            </div>
+          </div>
+
+          <!-- Thanh trượt Zoom & Xoay -->
+          <div class="mt-4 space-y-4">
+            <!-- Phóng to / Thu nhỏ -->
+            <div>
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                <label for="zoomSlider">Phóng to / Thu nhỏ</label>
+                <span id="zoomValue" class="text-techBlue bg-sky-50 px-2 py-0.5 rounded-md font-bold">1.00x</span>
+              </div>
+              <input id="zoomSlider" type="range" min="0.2" max="3" step="0.01" value="1" class="w-full" />
+            </div>
+
+            <!-- Xoay ảnh -->
+            <div>
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                <label for="rotateSlider">Xoay ảnh</label>
+                <span id="rotateValue" class="text-techBlue bg-sky-50 px-2 py-0.5 rounded-md font-bold">0°</span>
+              </div>
+              <input id="rotateSlider" type="range" min="-180" max="180" step="1" value="0" class="w-full" />
+            </div>
+
+            <!-- Nút Căn giữa & Đặt lại -->
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button id="btnCenterAvatar" type="button" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] text-xs sm:text-sm font-semibold text-slate-700 transition">
+                <svg class="w-4 h-4 text-techBlue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v4m0 8v4m8-8h-4M8 12H4m8 0a2 2 0 100-4 2 2 0 000 4z" />
+                </svg>
+                Căn giữa
+              </button>
+              <button id="btnResetAvatar" type="button" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] text-xs sm:text-sm font-semibold text-slate-700 transition">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Đặt lại
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BƯỚC 2: Khung ảnh (Frame) & Xóa nền trắng thông minh -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full bg-techBlue text-white text-xs font-bold flex items-center justify-center shadow-sm">2</span>
+              <h3 class="font-bold text-slate-800 text-base">Khung ảnh (Frame)</h3>
+            </div>
+            <button id="btnUseDefaultFrame" type="button" class="text-xs font-semibold text-techBlue hover:text-techCyan transition px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100">
+              Dùng khung mẫu 5G
+            </button>
+          </div>
+
+          <!-- Khu vực tải file Khung -->
+          <div id="frameDropZone" class="relative border-2 border-dashed border-slate-300 hover:border-techCyan bg-slate-50/70 hover:bg-sky-50/40 transition rounded-xl p-4 text-center cursor-pointer group">
+            <input type="file" id="frameInput" accept="image/*" class="hidden" />
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-10 h-10 rounded-full bg-white shadow-xs border border-slate-200 flex items-center justify-center text-techCyan group-hover:scale-105 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-700">Tải khung PNG hoặc JPG (như fame.jpg)</p>
+              <p id="frameFileName" class="text-xs text-slate-500">Đang dùng: Khung mẫu VinaPhone 5G mặc định</p>
+            </div>
+          </div>
+
+          <!-- Tính năng tự động xóa vòng tròn trắng ở giữa -->
+          <div class="mt-4 p-3.5 rounded-xl bg-sky-50/70 border border-sky-100 space-y-3">
+            <label class="flex items-start gap-3 cursor-pointer select-none">
+              <input id="autoRemoveWhite" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-techBlue border-slate-300 focus:ring-techCyan cursor-pointer" />
+              <div class="flex-1">
+                <span class="block text-sm font-semibold text-slate-800">Tự động xóa vòng tròn trắng ở giữa</span>
+                <span class="block text-xs text-slate-500 mt-0.5">Dùng thuật toán Flood-Fill từ tâm khung, không ảnh hưởng chữ trắng bên ngoài.</span>
+              </div>
+            </label>
+
+            <div id="toleranceWrapper" class="pt-1">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                <label for="toleranceSlider">Độ nhạy xóa trắng</label>
+                <span id="toleranceValue" class="text-techBlue bg-white px-2 py-0.5 rounded-md border border-sky-100 font-bold">45</span>
+              </div>
+              <input id="toleranceSlider" type="range" min="10" max="100" step="1" value="45" class="w-full" />
+              <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                <span>Nhẹ (10)</span>
+                <span>Cân bằng (45)</span>
+                <span>Mạnh (100)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BƯỚC 3: Xuất & Tải ảnh kết quả -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+          <div class="flex items-center gap-2.5 mb-4">
+            <span class="w-7 h-7 rounded-full bg-techBlue text-white text-xs font-bold flex items-center justify-center shadow-sm">3</span>
+            <h3 class="font-bold text-slate-800 text-base">Xuất & Tải ảnh về máy</h3>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <!-- Chọn định dạng -->
+            <div>
+              <label for="exportFormat" class="block text-xs font-semibold text-slate-600 mb-1.5">Định dạng ảnh</label>
+              <select id="exportFormat" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-techCyan/40 focus:border-techBlue">
+                <option value="jpeg" selected>JPG (95% - Tối ưu FB/Zalo)</option>
+                <option value="png">PNG (Chất lượng gốc)</option>
+              </select>
+            </div>
+
+            <!-- Chọn độ phân giải -->
+            <div>
+              <label for="exportSize" class="block text-xs font-semibold text-slate-600 mb-1.5">Độ phân giải</label>
+              <select id="exportSize" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-techCyan/40 focus:border-techBlue">
+                <option value="1080" selected>1080 × 1080 px (Chuẩn)</option>
+                <option value="2048">2048 × 2048 px (Siêu nét)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Nút Tải ảnh kết quả nổi bật -->
+          <button id="btnDownload" type="button" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#0056D2] to-[#00AEEF] hover:from-[#0047B3] hover:to-[#0099D6] active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Tải ảnh kết quả</span>
+          </button>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Chân trang -->
+  <footer class="border-t border-slate-200/80 bg-white mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p><strong>Tạo Khung Avatar 5G</strong> — Công cụ ghép khung ảnh đại diện trực tiếp trên trình duyệt.</p>
+      <p>Mọi hình ảnh đều được xử lý cục bộ, đảm bảo quyền riêng tư tuyệt đối.</p>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ỨNG DỤNG TẠO KHUNG AVATAR 5G (100% Client-Side)
+     * Kiến trúc:
+     * - State trung tâm quản lý ảnh Avatar, ảnh Khung, tham số căn chỉnh và chế độ xem trước.
+     * - Bộ tạo khung mẫu VinaPhone 5G mặc định bằng HTML5 Canvas.
+     * - Thuật toán Flood-Fill (BFS) bằng TypedArray tối ưu tốc độ + làm mềm viền (feathering) để xóa vòng tròn trắng ở giữa ảnh JPG.
+     * - Hỗ trợ đầy đủ chuột (kéo, cuộn zoom) và cảm ứng đa điểm (kéo 1 ngón, chụm 2 ngón zoom).
+     */
+
+    (() => {
+      // Hằng số kích thước chuẩn cho canvas xem trước
+      const PREVIEW_SIZE = 1080;
+
+      // Trạng thái ứng dụng
+      const state = {
+        avatarImg: null,
+        avatarBaseScale: 1,
+        x: 0,           // Độ lệch X tính theo hệ tọa độ 1080x1080
+        y: 0,           // Độ lệch Y tính theo hệ tọa độ 1080x1080
+        scale: 1,       // Hệ số phóng to / thu nhỏ (0.2 -> 3.0)
+        rotation: 0,    // Góc xoay (-180 -> 180 độ)
+
+        usingDefaultFrame: true,
+        rawFrameImg: null,           // Ảnh khung gốc do người dùng tải lên
+        defaultFrameCanvas: null,    // Canvas chứa khung mẫu 5G mặc định
+        processedFrameCanvas: null,  // Canvas chứa khung đã xử lý xóa nền trắng (nếu bật)
+
+        autoRemoveWhite: true,
+        tolerance: 45,
+        fbZaloPreview: false,
+
+        // Trạng thái tương tác chuột / cảm ứng
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        startPosX: 0,
+        startPosY: 0,
+        pinchStartDist: 0,
+        pinchStartScale: 1,
+      };
+
+      // Tham chiếu DOM
+      const previewCanvas = document.getElementById('previewCanvas');
+      const ctx = previewCanvas.getContext('2d');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+      const canvasDropOverlay = document.getElementById('canvasDropOverlay');
+
+      const avatarDropZone = document.getElementById('avatarDropZone');
+      const avatarInput = document.getElementById('avatarInput');
+      const avatarFileName = document.getElementById('avatarFileName');
+      const btnSampleAvatar = document.getElementById('btnSampleAvatar');
+
+      const zoomSlider = document.getElementById('zoomSlider');
+      const zoomValue = document.getElementById('zoomValue');
+      const rotateSlider = document.getElementById('rotateSlider');
+      const rotateValue = document.getElementById('rotateValue');
+      const btnCenterAvatar = document.getElementById('btnCenterAvatar');
+      const btnResetAvatar = document.getElementById('btnResetAvatar');
+
+      const frameDropZone = document.getElementById('frameDropZone');
+      const frameInput = document.getElementById('frameInput');
+      const frameFileName = document.getElementById('frameFileName');
+      const btnUseDefaultFrame = document.getElementById('btnUseDefaultFrame');
+      const autoRemoveWhiteCheckbox = document.getElementById('autoRemoveWhite');
+      const toleranceSlider = document.getElementById('toleranceSlider');
+      const toleranceValue = document.getElementById('toleranceValue');
+      const toleranceWrapper = document.getElementById('toleranceWrapper');
+
+      const toggleFbZalo = document.getElementById('toggleFbZalo');
+      const fbPreviewNote = document.getElementById('fbPreviewNote');
+      const exportFormat = document.getElementById('exportFormat');
+      const exportSize = document.getElementById('exportSize');
+      const btnDownload = document.getElementById('btnDownload');
+      const toastContainer = document.getElementById('toastContainer');
+
+      // =========================================================================
+      // 1. HỆ THỐNG THÔNG BÁO (TOAST) - KHÔNG DÙNG alert()
+      // =========================================================================
+      function showToast(message, type = 'info') {
+        const colors = {
+          success: 'bg-emerald-600 text-white border-emerald-500',
+          error: 'bg-rose-600 text-white border-rose-500',
+          info: 'bg-slate-800 text-white border-slate-700',
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2.5 transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        toast.innerHTML = `
+          <span class="w-2 h-2 rounded-full bg-white/90 shrink-0"></span>
+          <span>${message}</span>
+        `;
+        toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('translate-y-2', 'opacity-0');
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      // =========================================================================
+      // 2. VẼ KHUNG MẪU VINAPHONE 5G MẶC ĐỊNH BẰNG CANVAS
+      // =========================================================================
+      function createDefault5GFrame() {
+        const S = 1080;
+        const c = document.createElement('canvas');
+        c.width = S;
+        c.height = S;
+        const g = c.getContext('2d');
+
+        // 2.1. Nền gradient xanh dương công nghệ
+        const bgGrad = g.createLinearGradient(0, 0, S, S);
+        bgGrad.addColorStop(0, '#139CE8');
+        bgGrad.addColorStop(0.45, '#3AC1F6');
+        bgGrad.addColorStop(0.75, '#0077E6');
+        bgGrad.addColorStop(1, '#0049B7');
+        g.fillStyle = bgGrad;
+        g.fillRect(0, 0, S, S);
+
+        // 2.2. Các tia sáng công nghệ tỏa ra từ phía dưới
+        g.save();
+        g.translate(S / 2, S * 0.92);
+        for (let i = 0; i < 36; i++) {
+          const angle = -Math.PI + (i / 35) * Math.PI;
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(Math.cos(angle) * S * 0.95, Math.sin(angle) * S * 0.95);
+          g.strokeStyle = i % 3 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(186,230,253,0.14)';
+          g.lineWidth = i % 4 === 0 ? 4 : 1.5;
+          g.stroke();
+        }
+        g.restore();
+
+        // 2.3. Hai vòng sáng phát quang đồng tâm
+        const cx = S / 2;
+        const cy = S * 0.46;
+        const innerR = S * 0.375;
+
+        g.save();
+        g.shadowColor = 'rgba(255, 255, 255, 0.9)';
+        g.shadowBlur = 22;
+        g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        g.lineWidth = 10;
+        g.beginPath();
+        g.arc(cx, cy, S * 0.435, 0, Math.PI * 2);
+        g.stroke();
+
+        g.lineWidth = 7;
+        g.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+        g.beginPath();
+        g.arc(cx, cy, S * 0.475, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+
+        // 2.4. Khoét lỗ tròn trong suốt ở giữa bằng destination-out
+        g.save();
+        g.globalCompositeOperation = 'destination-out';
+        g.beginPath();
+        g.arc(cx, cy, innerR, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+
+        // 2.5. Dải nền xanh sáng phía dưới chứa logo 5G & Vinaphone
+        g.save();
+        const bottomGrad = g.createLinearGradient(0, S * 0.72, 0, S);
+        bottomGrad.addColorStop(0, 'rgba(186, 230, 253, 0.95)');
+        bottomGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.96)');
+        bottomGrad.addColorStop(1, 'rgba(0, 86, 210, 0.98)');
+
+        g.beginPath();
+        g.moveTo(0, S * 0.76);
+        g.quadraticCurveTo(S * 0.25, S * 0.78, S * 0.36, S * 0.73);
+        g.quadraticCurveTo(S * 0.5, S * 0.69, S * 0.64, S * 0.73);
+        g.quadraticCurveTo(S * 0.75, S * 0.78, S, S * 0.76);
+        g.lineTo(S, S);
+        g.lineTo(0, S);
+        g.closePath();
+        g.fillStyle = bottomGrad;
+        g.fill();
+
+        // Hiệu ứng vầng sáng trắng dưới chân chữ 5G
+        const glowGrad = g.createRadialGradient(S / 2, S * 0.85, 20, S / 2, S * 0.85, S * 0.35);
+        glowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+        glowGrad.addColorStop(0.55, 'rgba(224, 242, 254, 0.45)');
+        glowGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        g.fillStyle = glowGrad;
+        g.fillRect(0, S * 0.68, S, S * 0.32);
+        g.restore();
+
+        // 2.6. Chữ khẩu hiệu hai bên: SIÊU TỐC ĐỘ & SIÊU TRẢI NGHIỆM
+        g.save();
+        g.fillStyle = '#FFFFFF';
+        g.shadowColor = 'rgba(0, 56, 147, 0.7)';
+        g.shadowBlur = 8;
+        g.textAlign = 'center';
+
+        // Bên trái
+        g.save();
+        g.translate(S * 0.24, S * 0.805);
+        g.rotate(-0.18);
+        g.font = '800 32px Inter, sans-serif';
+        g.fillText('SIÊU', 0, 0);
+        g.font = '800 36px Inter, sans-serif';
+        g.fillText('TỐC ĐỘ', 0, 40);
+        g.restore();
+
+        // Bên phải
+        g.save();
+        g.translate(S * 0.76, S * 0.805);
+        g.rotate(0.18);
+        g.font = '800 32px Inter, sans-serif';
+        g.fillText('SIÊU', 0, 0);
+        g.font = '800 34px Inter, sans-serif';
+        g.fillText('TRẢI NGHIỆM', 0, 40);
+        g.restore();
+        g.restore();
+
+        // 2.7. Logo "5G" nổi bật ở chính giữa dưới
+        g.save();
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = 'italic 900 175px Inter, sans-serif';
+
+        // Đổ bóng chữ 5G
+        g.shadowColor = 'rgba(0, 40, 120, 0.45)';
+        g.shadowBlur = 16;
+        g.shadowOffsetY = 8;
+
+        // Chữ "5" màu xanh dương đậm-sáng
+        const grad5 = g.createLinearGradient(0, S * 0.72, 0, S * 0.89);
+        grad5.addColorStop(0, '#00AEEF');
+        grad5.addColorStop(0.55, '#0068D9');
+        grad5.addColorStop(1, '#003F9E');
+        g.fillStyle = grad5;
+        g.fillText('5', S * 0.435, S * 0.815);
+
+        // Chữ "G" màu xanh pha cam nổi bật
+        const gradG = g.createLinearGradient(S * 0.5, S * 0.74, S * 0.62, S * 0.89);
+        gradG.addColorStop(0, '#009BE8');
+        gradG.addColorStop(0.5, '#0056D2');
+        gradG.addColorStop(0.65, '#FF9800');
+        gradG.addColorStop(1, '#F95700');
+        g.fillStyle = gradG;
+        g.fillText('G', S * 0.565, S * 0.815);
+
+        // Viền trắng mảnh cho chữ 5G sắc nét
+        g.shadowColor = 'transparent';
+        g.lineWidth = 3;
+        g.strokeStyle = 'rgba(255,255,255,0.65)';
+        g.strokeText('5', S * 0.435, S * 0.815);
+        g.strokeText('G', S * 0.565, S * 0.815);
+        g.restore();
+
+        // 2.8. Chữ "vinaphone" ở chân khung
+        g.save();
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = '800 74px Inter, sans-serif';
+        g.fillStyle = '#0077C8';
+        g.shadowColor = 'rgba(255, 255, 255, 0.9)';
+        g.shadowBlur = 12;
+        g.fillText('vinaphone', S / 2, S * 0.93);
+        g.restore();
+
+        return c;
+      }
+
+      // =========================================================================
+      // 3. TẠO ẢNH AVATAR MẪU ĐỂ NGƯỜI DÙNG TEST NGAY
+      // =========================================================================
+      function createSampleAvatarImage() {
+        const S = 800;
+        const c = document.createElement('canvas');
+        c.width = S;
+        c.height = S;
+        const g = c.getContext('2d');
+
+        // Nền chân dung studio nhẹ nhàng
+        const bg = g.createLinearGradient(0, 0, S, S);
+        bg.addColorStop(0, '#e0f2fe');
+        bg.addColorStop(1, '#bae6fd');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, S, S);
+
+        // Họa tiết ánh sáng nhẹ
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.beginPath();
+        g.arc(S * 0.25, S * 0.25, 180, 0, Math.PI * 2);
+        g.fill();
+
+        // Hình bóng chân dung cách điệu thân thiện
+        g.fillStyle = '#0284c7';
+        // Đầu
+        g.beginPath();
+        g.arc(S / 2, S * 0.37, 130, 0, Math.PI * 2);
+        g.fill();
+
+        // Vai & thân
+        g.beginPath();
+        g.ellipse(S / 2, S * 0.82, 240, 220, 0, Math.PI, Math.PI * 2);
+        g.lineTo(S / 2 + 240, S);
+        g.lineTo(S / 2 - 240, S);
+        g.closePath();
+        g.fill();
+
+        // Cổ áo chữ V trắng
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.moveTo(S / 2 - 55, S * 0.61);
+        g.lineTo(S / 2, S * 0.72);
+        g.lineTo(S / 2 + 55, S * 0.61);
+        g.closePath();
+        g.fill();
+
+        const img = new Image();
+        img.onload = () => {
+          state.avatarImg = img;
+          fitAndResetAvatar();
+          avatarFileName.textContent = 'Đang dùng: Ảnh chân dung mẫu thử';
+          showToast('Đã tải ảnh mẫu thử. Bạn có thể kéo hoặc phóng to/thu nhỏ trên khung!', 'success');
+        };
+        img.src = c.toDataURL('image/png');
+      }
+
+      // =========================================================================
+      // 4. THUẬT TOÁN FLOOD-FILL (BFS) XÓA VÒNG TRÒN TRẮNG + LÀM MỀM VIỀN
+      // =========================================================================
+      function processUserFrame() {
+        if (!state.rawFrameImg) return;
+
+        // Giới hạn kích thước xử lý tối đa 1440px để BFS chạy cực nhanh (< 30ms) mà vẫn rất sắc nét
+        const maxDim = 1440;
+        let w = state.rawFrameImg.naturalWidth || state.rawFrameImg.width;
+        let h = state.rawFrameImg.naturalHeight || state.rawFrameImg.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = w;
+        offCanvas.height = h;
+        const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+        offCtx.drawImage(state.rawFrameImg, 0, 0, w, h);
+
+        // Nếu tắt tính năng xóa trắng, dùng trực tiếp ảnh khung gốc
+        if (!state.autoRemoveWhite) {
+          state.processedFrameCanvas = offCanvas;
+          renderPreview();
+          return;
+        }
+
+        try {
+          const imgData = offCtx.getImageData(0, 0, w, h);
+          const data = imgData.data;
+          const totalPixels = w * h;
+
+          // Ngưỡng khoảng cách màu Euclidean so với màu trắng (255, 255, 255)
+          // Tolerance: 10..100 -> maxDist: 25.5..255
+          const maxDist = state.tolerance * 2.55;
+          const maxDistSq = maxDist * maxDist;
+
+          // Hàm tính bình phương khoảng cách tới màu trắng
+          const distSqToWhite = (idx4) => {
+            const dr = 255 - data[idx4];
+            const dg = 255 - data[idx4 + 1];
+            const db = 255 - data[idx4 + 2];
+            return dr * dr + dg * dg + db * db;
+          };
+
+          const isRemovable = (pIdx) => {
+            const i4 = pIdx * 4;
+            const a = data[i4 + 3];
+            if (a < 20) return true; // Đã trong suốt sẵn
+            return distSqToWhite(i4) <= maxDistSq;
+          };
+
+          // Tìm điểm hạt giống (seed) tại tâm khung (và vùng lân cận tâm phòng trường hợp vòng tròn lệch nhẹ lên trên như fame.jpg)
+          const candidateSeeds = [
+            [Math.floor(w / 2), Math.floor(h / 2)],
+            [Math.floor(w / 2), Math.floor(h * 0.44)],
+            [Math.floor(w / 2), Math.floor(h * 0.48)],
+            [Math.floor(w / 2), Math.floor(h * 0.38)],
+          ];
+
+          const visited = new Uint8Array(totalPixels);
+          const cleared = new Uint8Array(totalPixels);
+          const queue = new Int32Array(totalPixels);
+          let head = 0;
+          let tail = 0;
+
+          for (const [sx, sy] of candidateSeeds) {
+            if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+              const sIdx = sy * w + sx;
+              if (!visited[sIdx] && isRemovable(sIdx)) {
+                visited[sIdx] = 1;
+                queue[tail++] = sIdx;
+              }
+            }
+          }
+
+          // Chạy BFS 4 hướng từ tâm ra ngoài
+          while (head < tail) {
+            const curr = queue[head++];
+            const i4 = curr * 4;
+            data[i4 + 3] = 0; // Làm trong suốt hoàn toàn
+            cleared[curr] = 1;
+
+            const cx = curr % w;
+            const cy = (curr - cx) / w;
+
+            // Trái
+            if (cx > 0) {
+              const n = curr - 1;
+              if (!visited[n] && isRemovable(n)) {
+                visited[n] = 1;
+                queue[tail++] = n;
+              }
+            }
+            // Phải
+            if (cx < w - 1) {
+              const n = curr + 1;
+              if (!visited[n] && isRemovable(n)) {
+                visited[n] = 1;
+                queue[tail++] = n;
+              }
+            }
+            // Trên
+            if (cy > 0) {
+              const n = curr - w;
+              if (!visited[n] && isRemovable(n)) {
+                visited[n] = 1;
+                queue[tail++] = n;
+              }
+            }
+            // Dưới
+            if (cy < h - 1) {
+              const n = curr + w;
+              if (!visited[n] && isRemovable(n)) {
+                visited[n] = 1;
+                queue[tail++] = n;
+              }
+            }
+          }
+
+          // Bước làm mềm viền (Anti-aliasing / Feathering) 2 lớp quanh ranh giới vùng vừa xóa
+          // Giúp khử viền răng cưa trắng khi ảnh khung là file JPG nén
+          if (tail > 0) {
+            const edge1 = new Uint8Array(totalPixels);
+            const softOuterDist = maxDist * 1.65;
+
+            // Lớp viền 1: các pixel tiếp giáp trực tiếp với vùng đã xóa
+            for (let y = 1; y < h - 1; y++) {
+              const rowOffset = y * w;
+              for (let x = 1; x < w - 1; x++) {
+                const idx = rowOffset + x;
+                if (cleared[idx]) continue;
+
+                if (
+                  cleared[idx - 1] || cleared[idx + 1] ||
+                  cleared[idx - w] || cleared[idx + w] ||
+                  cleared[idx - w - 1] || cleared[idx - w + 1] ||
+                  cleared[idx + w - 1] || cleared[idx + w + 1]
+                ) {
+                  edge1[idx] = 1;
+                  const i4 = idx * 4;
+                  const a = data[i4 + 3];
+                  if (a > 0) {
+                    const dist = Math.sqrt(distSqToWhite(i4));
+                    if (dist < softOuterDist) {
+                      const factor = Math.max(0, Math.min(1, (dist - maxDist * 0.85) / (softOuterDist - maxDist * 0.85)));
+                      data[i4 + 3] = Math.round(a * factor * 0.75);
+                    } else {
+                      // Làm dịu nhẹ 15% alpha tại mép để mượt hơn
+                      data[i4 + 3] = Math.round(a * 0.85);
+                    }
+                  }
+                }
+              }
+            }
+
+            // Lớp viền 2: làm mềm cực nhẹ cho lớp ngoài liền kề nếu màu còn hơi sáng trắng
+            for (let y = 1; y < h - 1; y++) {
+              const rowOffset = y * w;
+              for (let x = 1; x < w - 1; x++) {
+                const idx = rowOffset + x;
+                if (cleared[idx] || edge1[idx]) continue;
+
+                if (edge1[idx - 1] || edge1[idx + 1] || edge1[idx - w] || edge1[idx + w]) {
+                  const i4 = idx * 4;
+                  const a = data[i4 + 3];
+                  if (a > 0) {
+                    const dist = Math.sqrt(distSqToWhite(i4));
+                    if (dist < softOuterDist * 1.15) {
+                      const factor = Math.max(0.35, Math.min(1, dist / (softOuterDist * 1.15)));
+                      data[i4 + 3] = Math.round(a * factor);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          offCtx.putImageData(imgData, 0, 0);
+          state.processedFrameCanvas = offCanvas;
+        } catch (err) {
+          console.error('Lỗi khi xử lý xóa nền trắng:', err);
+          state.processedFrameCanvas = offCanvas;
+          showToast('Không thể xử lý xóa trắng cho ảnh này, đang dùng ảnh gốc.', 'error');
+        }
+
+        renderPreview();
+      }
+
+      // =========================================================================
+      // 5. VẼ CANVAS (XEM TRƯỚC & XUẤT ẢNH ĐỘ PHÂN GIẢI CAO)
+      // =========================================================================
+      function drawComposition(targetCtx, targetSize, options = { isExport: false, format: 'png' }) {
+        const scaleRatio = targetSize / PREVIEW_SIZE;
+        targetCtx.clearRect(0, 0, targetSize, targetSize);
+
+        // Nếu xuất JPG thì lấp nền trắng phía sau để không bị nền đen
+        if (options.isExport && options.format === 'jpeg') {
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(0, 0, targetSize, targetSize);
+        }
+
+        // 5.1. Vẽ ảnh Avatar (lớp dưới)
+        if (state.avatarImg) {
+          targetCtx.save();
+          targetCtx.translate(
+            targetSize / 2 + state.x * scaleRatio,
+            targetSize / 2 + state.y * scaleRatio
+          );
+          targetCtx.rotate((state.rotation * Math.PI) / 180);
+
+          const drawScale = state.avatarBaseScale * state.scale * scaleRatio;
+          const drawW = state.avatarImg.width * drawScale;
+          const drawH = state.avatarImg.height * drawScale;
+
+          targetCtx.imageSmoothingEnabled = true;
+          targetCtx.imageSmoothingQuality = 'high';
+          targetCtx.drawImage(state.avatarImg, -drawW / 2, -drawH / 2, drawW, drawH);
+          targetCtx.restore();
+        } else if (!options.isExport) {
+          // Hiển thị gợi ý nhẹ nhàng khi chưa tải avatar (chỉ ở chế độ xem trước)
+          targetCtx.save();
+          targetCtx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+          targetCtx.fillRect(0, 0, targetSize, targetSize);
+
+          targetCtx.fillStyle = '#64748b';
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.font = `700 ${Math.round(34 * scaleRatio)}px Inter, sans-serif`;
+          targetCtx.fillText('Chưa có ảnh Avatar', targetSize / 2, targetSize * 0.43);
+
+          targetCtx.fillStyle = '#94a3b8';
+          targetCtx.font = `500 ${Math.round(24 * scaleRatio)}px Inter, sans-serif`;
+          targetCtx.fillText('Tải ảnh ở Bước 1 hoặc kéo thả vào đây', targetSize / 2, targetSize * 0.49);
+          targetCtx.restore();
+        }
+
+        // 5.2. Vẽ ảnh Khung (lớp trên cùng)
+        const activeFrame = state.usingDefaultFrame
+          ? state.defaultFrameCanvas
+          : state.processedFrameCanvas;
+
+        if (activeFrame) {
+          targetCtx.save();
+          targetCtx.imageSmoothingEnabled = true;
+          targetCtx.imageSmoothingQuality = 'high';
+          targetCtx.drawImage(activeFrame, 0, 0, targetSize, targetSize);
+          targetCtx.restore();
+        }
+
+        // 5.3. Lớp mô phỏng khung tròn Facebook / Zalo (CHỈ hiện khi xem trước, KHÔNG xuất ra file)
+        if (!options.isExport && state.fbZaloPreview) {
+          targetCtx.save();
+          // Lớp phủ mờ bên ngoài hình tròn nội tiếp
+          targetCtx.beginPath();
+          targetCtx.rect(0, 0, targetSize, targetSize);
+          targetCtx.arc(targetSize / 2, targetSize / 2, targetSize / 2, 0, Math.PI * 2, true);
+          targetCtx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+          targetCtx.fill('evenodd');
+
+          // Đường viền nét đứt đánh dấu ranh giới cắt tròn của FB/Zalo
+          targetCtx.beginPath();
+          targetCtx.arc(targetSize / 2, targetSize / 2, targetSize / 2 - 4, 0, Math.PI * 2);
+          targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          targetCtx.lineWidth = 5;
+          targetCtx.setLineDash([18, 12]);
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+      }
+
+      function renderPreview() {
+        drawComposition(ctx, PREVIEW_SIZE, { isExport: false });
+      }
+
+      // =========================================================================
+      // 6. CÁC HÀM CĂN CHỈNH & TẢI FILE
+      // =========================================================================
+      function fitAndResetAvatar() {
+        if (!state.avatarImg) return;
+        const w = state.avatarImg.naturalWidth || state.avatarImg.width;
+        const h = state.avatarImg.naturalHeight || state.avatarImg.height;
+        // Tính tỷ lệ sao cho ảnh phủ vừa vặn vùng khung 1080x1080 (hơi thu nhẹ 0.85 để dễ căn vào vòng tròn)
+        state.avatarBaseScale = Math.max(PREVIEW_SIZE / w, PREVIEW_SIZE / h);
+        state.x = 0;
+        state.y = -PREVIEW_SIZE * 0.03; // Nhích nhẹ lên trên khớp tâm vòng tròn khung 5G
+        state.scale = 1;
+        state.rotation = 0;
+        syncSlidersFromState();
+        renderPreview();
+      }
+
+      function syncSlidersFromState() {
+        zoomSlider.value = state.scale.toFixed(2);
+        zoomValue.textContent = `${state.scale.toFixed(2)}x`;
+        rotateSlider.value = Math.round(state.rotation);
+        rotateValue.textContent = `${Math.round(state.rotation)}°`;
+      }
+
+      function handleAvatarFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Vui lòng chọn đúng định dạng tệp hình ảnh (JPG, PNG, WebP...).', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            state.avatarImg = img;
+            fitAndResetAvatar();
+            avatarFileName.textContent = `Đã chọn: ${file.name}`;
+            showToast('Đã tải ảnh đại diện thành công!', 'success');
+          };
+          img.onerror = () => showToast('Không thể đọc file ảnh này.', 'error');
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function handleFrameFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Vui lòng chọn tệp khung hình ảnh hợp lệ (PNG hoặc JPG).', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            state.rawFrameImg = img;
+            state.usingDefaultFrame = false;
+            frameFileName.textContent = `Đang dùng: ${file.name}`;
+            processUserFrame();
+            showToast('Đã áp dụng khung ảnh mới!', 'success');
+          };
+          img.onerror = () => showToast('Không thể đọc file khung ảnh này.', 'error');
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // =========================================================================
+      // 7. SỰ KIỆN KÉO THẢ & THU PHÓNG TRỰC TIẾP TRÊN CANVAS (CHUỘT + CẢM ỨNG)
+      // =========================================================================
+      function getCanvasPointScale() {
+        const rect = previewCanvas.getBoundingClientRect();
+        return PREVIEW_SIZE / rect.width;
+      }
+
+      // Sự kiện chuột
+      previewCanvas.addEventListener('mousedown', (e) => {
+        if (!state.avatarImg) return;
+        state.isDragging = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        state.startPosX = state.x;
+        state.startPosY = state.y;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!state.isDragging) return;
+        const ratio = getCanvasPointScale();
+        state.x = state.startPosX + (e.clientX - state.dragStartX) * ratio;
+        state.y = state.startPosY + (e.clientY - state.dragStartY) * ratio;
+        renderPreview();
+      });
+
+      window.addEventListener('mouseup', () => {
+        state.isDragging = false;
+      });
+
+      // Cuộn chuột để zoom mượt mà trên Canvas
+      previewCanvas.addEventListener('wheel', (e) => {
+        if (!state.avatarImg) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.06 : -0.06;
+        state.scale = Math.min(3, Math.max(0.2, state.scale + delta));
+        syncSlidersFromState();
+        renderPreview();
+      }, { passive: false });
+
+      // Sự kiện cảm ứng trên điện thoại (1 ngón kéo di chuyển, 2 ngón chụm phóng to/thu nhỏ)
+      previewCanvas.addEventListener('touchstart', (e) => {
+        if (!state.avatarImg) return;
+        if (e.touches.length === 1) {
+          state.isDragging = true;
+          state.dragStartX = e.touches[0].clientX;
+          state.dragStartY = e.touches[0].clientY;
+          state.startPosX = state.x;
+          state.startPosY = state.y;
+        } else if (e.touches.length === 2) {
+          state.isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          state.pinchStartDist = Math.hypot(dx, dy);
+          state.pinchStartScale = state.scale;
+        }
+      }, { passive: false });
+
+      previewCanvas.addEventListener('touchmove', (e) => {
+        if (!state.avatarImg) return;
+        e.preventDefault();
+        if (e.touches.length === 1 && state.isDragging) {
+          const ratio = getCanvasPointScale();
+          state.x = state.startPosX + (e.touches[0].clientX - state.dragStartX) * ratio;
+          state.y = state.startPosY + (e.touches[0].clientY - state.dragStartY) * ratio;
+          renderPreview();
+        } else if (e.touches.length === 2 && state.pinchStartDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const nextScale = state.pinchStartScale * (dist / state.pinchStartDist);
+          state.scale = Math.min(3, Math.max(0.2, nextScale));
+          syncSlidersFromState();
+          renderPreview();
+        }
+      }, { passive: false });
+
+      previewCanvas.addEventListener('touchend', () => {
+        state.isDragging = false;
+        state.pinchStartDist = 0;
+      });
+
+      // =========================================================================
+      // 8. GÁN SỰ KIỆN CHO CÁC NÚT & ĐIỀU KHIỂN
+      // =========================================================================
+      // Kéo thả file lên vùng Avatar
+      function bindDropZone(zoneEl, inputEl, onFile) {
+        zoneEl.addEventListener('click', () => inputEl.click());
+        inputEl.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            onFile(e.target.files[0]);
+            inputEl.value = ''; // Cho phép chọn lại cùng 1 file nếu muốn
+          }
+        });
+        zoneEl.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          zoneEl.classList.add('border-techBlue', 'bg-sky-50');
+        });
+        zoneEl.addEventListener('dragleave', () => {
+          zoneEl.classList.remove('border-techBlue', 'bg-sky-50');
+        });
+        zoneEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zoneEl.classList.remove('border-techBlue', 'bg-sky-50');
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            onFile(e.dataTransfer.files[0]);
+          }
+        });
+      }
+
+      bindDropZone(avatarDropZone, avatarInput, handleAvatarFile);
+      bindDropZone(frameDropZone, frameInput, handleFrameFile);
+
+      // Cho phép kéo thả ảnh Avatar trực tiếp lên Canvas xem trước
+      canvasWrapper.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        canvasDropOverlay.classList.remove('hidden');
+        canvasDropOverlay.classList.add('flex');
+      });
+      canvasWrapper.addEventListener('dragleave', (e) => {
+        if (!canvasWrapper.contains(e.relatedTarget)) {
+          canvasDropOverlay.classList.add('hidden');
+          canvasDropOverlay.classList.remove('flex');
+        }
+      });
+      canvasWrapper.addEventListener('drop', (e) => {
+        e.preventDefault();
+        canvasDropOverlay.classList.add('hidden');
+        canvasDropOverlay.classList.remove('flex');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleAvatarFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Ảnh mẫu thử
+      btnSampleAvatar.addEventListener('click', createSampleAvatarImage);
+
+      // Thanh trượt phóng to & xoay
+      zoomSlider.addEventListener('input', (e) => {
+        state.scale = parseFloat(e.target.value);
+        zoomValue.textContent = `${state.scale.toFixed(2)}x`;
+        renderPreview();
+      });
+
+      rotateSlider.addEventListener('input', (e) => {
+        state.rotation = parseFloat(e.target.value);
+        rotateValue.textContent = `${Math.round(state.rotation)}°`;
+        renderPreview();
+      });
+
+      // Nút Căn giữa & Đặt lại
+      btnCenterAvatar.addEventListener('click', () => {
+        if (!state.avatarImg) {
+          showToast('Bạn chưa tải ảnh đại diện lên.', 'info');
+          return;
+        }
+        state.x = 0;
+        state.y = 0;
+        renderPreview();
+        showToast('Đã căn giữa ảnh đại diện.', 'info');
+      });
+
+      btnResetAvatar.addEventListener('click', () => {
+        if (!state.avatarImg) {
+          showToast('Bạn chưa tải ảnh đại diện lên.', 'info');
+          return;
+        }
+        fitAndResetAvatar();
+        showToast('Đã đặt lại vị trí, thu phóng và góc xoay.', 'info');
+      });
+
+      // Nút quay lại khung mẫu 5G
+      btnUseDefaultFrame.addEventListener('click', () => {
+        state.usingDefaultFrame = true;
+        frameFileName.textContent = 'Đang dùng: Khung mẫu VinaPhone 5G mặc định';
+        renderPreview();
+        showToast('Đã chuyển về khung mẫu VinaPhone 5G.', 'info');
+      });
+
+      // Bật/tắt tự động xóa nền trắng và độ nhạy
+      autoRemoveWhiteCheckbox.addEventListener('change', (e) => {
+        state.autoRemoveWhite = e.target.checked;
+        toleranceWrapper.classList.toggle('opacity-50', !state.autoRemoveWhite);
+        toleranceSlider.disabled = !state.autoRemoveWhite;
+        if (!state.usingDefaultFrame && state.rawFrameImg) {
+          processUserFrame();
+        }
+      });
+
+      let toleranceTimer = null;
+      toleranceSlider.addEventListener('input', (e) => {
+        state.tolerance = parseInt(e.target.value, 10);
+        toleranceValue.textContent = state.tolerance;
+        if (!state.usingDefaultFrame && state.rawFrameImg && state.autoRemoveWhite) {
+          // Debounce nhẹ 60ms để kéo thanh trượt mượt mà trên mọi thiết bị
+          clearTimeout(toleranceTimer);
+          toleranceTimer = setTimeout(() => {
+            processUserFrame();
+          }, 60);
+        }
+      });
+
+      // Chế độ mô phỏng khung tròn Facebook / Zalo
+      toggleFbZalo.addEventListener('change', (e) => {
+        state.fbZaloPreview = e.target.checked;
+        fbPreviewNote.classList.toggle('hidden', !state.fbZaloPreview);
+        renderPreview();
+      });
+
+      // Xuất & Tải ảnh kết quả chất lượng cao
+      btnDownload.addEventListener('click', () => {
+        if (!state.avatarImg) {
+          showToast('Vui lòng tải ảnh đại diện (hoặc bấm "Dùng ảnh mẫu thử") trước khi tải về!', 'error');
+          return;
+        }
+
+        try {
+          const size = parseInt(exportSize.value, 10) || 1080;
+          const format = exportFormat.value === 'png' ? 'png' : 'jpeg';
+
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = size;
+          outCanvas.height = size;
+          const outCtx = outCanvas.getContext('2d');
+
+          drawComposition(outCtx, size, { isExport: true, format });
+
+          const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+          const quality = format === 'jpeg' ? 0.95 : undefined;
+          const ext = format === 'png' ? 'png' : 'jpg';
+
+          const dataUrl = outCanvas.toDataURL(mime, quality);
+          const link = document.createElement('a');
+          link.download = `avatar-frame-5g.${ext}`;
+          link.href = dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          showToast(`Đã tải xuống ảnh ${size}×${size}px (${ext.toUpperCase()}) thành công!`, 'success');
+        } catch (err) {
+          console.error('Lỗi xuất ảnh:', err);
+          showToast('Có lỗi xảy ra khi xuất ảnh. Vui lòng thử lại.', 'error');
+        }
+      });
+
+      // =========================================================================
+      // 9. KHỞI TẠO ỨNG DỤNG KHI TRANG TẢI XONG
+      // =========================================================================
+      window.addEventListener('load', () => {
+        state.defaultFrameCanvas = createDefault5GFrame();
+        renderPreview();
+      });
+    })();
+  </script>
+</body>
+</html>
